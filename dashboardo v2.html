@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Fidelización Norte - Esquema Renovación</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <!-- ENCABEZADO GERENCIAL -->
+        <header class="mb-8 border-l-4 border-blue-600 pl-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-800 tracking-tight">Gerencia Fidelización Norte</h1>
+                <p class="text-sm text-gray-500 mt-1">Esquema Operativo EF P IMSS - Control de Renovaciones y Casos</p>
+            </div>
+            <span class="px-3 py-1 bg-blue-100 text-blue-800 rounded-full font-bold text-xs uppercase tracking-wider">Fidelización</span>
+        </header>
+
+        <!-- AVANCE DE LA GERENCIA -->
+        <section class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 mb-8">
+            <div class="flex justify-between items-center mb-2">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-gray-600">Avance Total de Monto Blindado</h2>
+                <span id="txtPorcentajeGerencia" class="text-sm font-bold text-blue-600">0%</span>
+            </div>
+            <div class="w-full bg-gray-100 h-5 rounded-full overflow-hidden shadow-inner">
+                <div id="barraGerencia" class="bg-gradient-to-r from-blue-500 to-indigo-600 h-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <div class="flex justify-between items-center text-xs text-gray-400 mt-2">
+                <span>Meta Sugerida: $3,000,000</span>
+                <span id="txtActualGerencia" class="font-bold text-gray-600">$0.00</span>
+            </div>
+        </section>
+
+        <!-- FILTROS -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-white p-5 rounded-xl shadow-sm border border-gray-100 mb-8">
+            <div>
+                <label class="block text-xs font-bold uppercase text-gray-500 mb-2">Filtrar por Mes Rápido</label>
+                <select id="selectMes" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500">
+                    <option value="TODOS">Todos los Meses</option>
+                    <option value="07">Julio 2026</option>
+                    <option value="06">Junio 2026</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold uppercase text-gray-500 mb-2">Desde (Calendario)</label>
+                <input type="date" id="fechaInicio" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm text-gray-700">
+            </div>
+            <div>
+                <label class="block text-xs font-bold uppercase text-gray-500 mb-2">Hasta (Calendario)</label>
+                <input type="date" id="fechaFin" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm text-gray-700">
+            </div>
+        </section>
+
+        <!-- METRICAS PRINCIPALES -->
+        <section class="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white p-5 rounded-xl shadow-sm border-t-4 border-blue-600">
+                <p class="text-xs font-bold uppercase text-gray-400">Total Monto Blindado</p>
+                <p id="txtTotalContrato" class="text-2xl font-extrabold text-gray-800 mt-2">$0.00</p>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border-t-4 border-emerald-500">
+                <p class="text-xs font-bold uppercase text-gray-400">Monto Neto a Depositar</p>
+                <p id="txtTotalDepositar" class="text-2xl font-extrabold text-gray-800 mt-2">$0.00</p>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border-t-4 border-orange-500">
+                <p class="text-xs font-bold uppercase text-gray-400">Reasignaciones</p>
+                <p id="txtReasignaciones" class="text-2xl font-extrabold text-gray-800 mt-2">0</p>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border-t-4 border-purple-600 bg-purple-50/10">
+                <p class="text-xs font-bold uppercase text-purple-600">Total Proyectas</p>
+                <p id="txtTotalProyectas" class="text-2xl font-extrabold text-purple-700 mt-2">0</p>
+            </div>
+        </section>
+
+        <!-- SECCIÓN DE CUADRANTES OFICIALES FIDELIZACIÓN -->
+        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-4">📊 Monitor de Cuadrantes (Esquema Renovación - Meta 8 Casos)</h3>
+        <section class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8" id="contenedorCuadrantes">
+            <!-- D -->
+            <div class="bg-white p-4 rounded-xl border border-purple-100 shadow-sm">
+                <span class="px-2 py-0.5 bg-purple-100 text-purple-700 rounded font-bold text-2xs uppercase">Cuadrante D (400%)</span>
+                <div class="text-xs font-semibold text-gray-400 mt-1">+$950k y 8 casos</div>
+                <div id="cuadrante-D" class="mt-2 space-y-1 text-xs"></div>
+            </div>
+            <!-- C -->
+            <div class="bg-white p-4 rounded-xl border border-indigo-100 shadow-sm">
+                <span class="px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded font-bold text-2xs uppercase">Cuadrante C (300%)</span>
+                <div class="text-xs font-semibold text-gray-400 mt-1">$820k - $950k</div>
+                <div id="cuadrante-C" class="mt-2 space-y-1 text-xs"></div>
+            </div>
+            <!-- B -->
+            <div class="bg-white p-4 rounded-xl border border-blue-100 shadow-sm">
+                <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded font-bold text-2xs uppercase">Cuadrante B (200%)</span>
+                <div class="text-xs font-semibold text-gray-400 mt-1">$680k - $820k</div>
+                <div id="cuadrante-B" class="mt-2 space-y-1 text-xs"></div>
+            </div>
+            <!-- A -->
+            <div class="bg-white p-4 rounded-xl border border-emerald-100 shadow-sm">
+                <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded font-bold text-2xs uppercase">Cuadrante A (100%)</span>
+                <div class="text-xs font-semibold text-gray-400 mt-1">$550k - $680k</div>
+                <div id="cuadrante-A" class="mt-2 space-y-1 text-xs"></div>
+            </div>
+            <!-- SIN CUADRANTE / PISO -->
+            <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm bg-gray-50/50">
+                <span class="px-2 py-0.5 bg-gray-200 text-gray-700 rounded font-bold text-2xs uppercase">Piso Base</span>
+                <div class="text-xs font-semibold text-gray-400 mt-1">&lt; $550k o sin folios</div>
+                <div id="cuadrante-PISO" class="mt-2 space-y-1 text-xs"></div>
+            </div>
+        </section>
+
+        <!-- TABLA DE DETALLE -->
+        <section class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse whitespace-nowrap">
+                    <thead>
+                        <tr class="bg-gray-50 text-gray-500 text-xs font-bold uppercase border-b border-gray-100">
+                            <th class="p-4">Fecha</th>
+                            <th class="p-4">Folio</th>
+                            <th class="p-4">Asesor</th>
+                            <th class="p-4">Monto Blindado</th>
+                            <th class="p-4">Monto Depositar</th>
+                            <th class="p-4">Municipio</th>
+                            <th class="p-4">Tipo</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaVentasBody" class="text-sm text-gray-700 divide-y divide-gray-100"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const URL_DE_TU_EXCEL_ONLINE = "https://profuturocloud-my.sharepoint.com/:x:/r/personal/yoan_garrido_profuturo_com_mx/Documents/REGISTRO%20DE%20VENTAS.xlsx?d=w56f2cac9b7b74866abfd0c2cddbb87b9&csf=1&web=1&e=D2zceI";
+
+        let datosVentas = [];
+        let datosProyectas = [];
+        let catalogoAsesores = {};
+
+        const META_GERENCIA = 3000000; 
+
+        function extraerNumeroEmpleado(texto) {
+            if (!texto) return "";
+            const coincidencia = texto.toString().match(/\d{5,6}/);
+            return coincidencia ? coincidencia[0] : texto.toString().trim();
+        }
+
+        async function cargarDatosDesdeExcel() {
+            try {
+                const respuesta = await fetch(URL_DE_TU_EXCEL_ONLINE);
+                const arrayBuffer = await respuesta.arrayBuffer();
+                const libro = XLSX.read(new Uint8Array(arrayBuffer), { type: 'array' });
+                
+                // 1. Catálogo
+                const hojaCat = libro.Sheets['Cat_Asesores'];
+                if (hojaCat) {
+                    XLSX.utils.sheet_to_json(hojaCat).forEach(row => {
+                        const empNum = row["NÚMERO DE EMPLEADO"]?.toString().trim();
+                        const empName = row["NOMBRE DEL ASESOR"]?.toString().trim().toUpperCase();
+                        if (empNum && empName) catalogoAsesores[empNum] = empName;
+                    });
+                }
+
+                // 2. Cierres
+                const hojaVentas = libro.Sheets['BD_Forms'];
+                if (hojaVentas) {
+                    datosVentas = XLSX.utils.sheet_to_json(hojaVentas).map(fila => {
+                        const rawAsesor = fila["NOMBRE DEL ASESOR"] || "";
+                        const numEmp = extraerNumeroEmpleado(rawAsesor);
+                        const nombreLimpio = catalogoAsesores[numEmp] || rawAsesor;
+
+                        return {
+                            "Fecha del cierre": fila["Fecha del cierre"] ? formatearFecha(fila["Fecha del cierre"]) : "",
+                            "FOLIO ANFEXI": fila["FOLIO ANFEXI"]?.toString().trim(),
+                            "NOMBRE DEL ASESOR": nombreLimpio,
+                            "MONTO DE CONTRATO": Number(fila["MONTO DE CONTRATO"]) || 0,
+                            "MONTO A DEPOSITAR": Number(fila["MONTO A DEPOSITAR"]) || 0,
+                            "MUNICIPIO": fila["MUNICIPIO"]?.toString().trim(),
+                            "¿FUE REASIGNACION?": fila["¿FUE REASIGNACION?"]?.toString().trim()
+                        };
+                    }).filter(item => item["FOLIO ANFEXI"]);
+                }
+
+                // 3. Proyectas
+                const hojaProyectas = libro.Sheets['BD_Proyectas'];
+                if (hojaProyectas) {
+                    datosProyectas = XLSX.utils.sheet_to_json(hojaProyectas).map(fila => ({
+                        "Fecha": fila["Fecha"] ? formatearFecha(fila["Fecha"]) : "",
+                        "Empleado": extraerNumeroEmpleado(fila["NÚMERO DE EMPLEADO"]),
+                        "Cantidad": Number(fila["Cantidad"]) || 0
+                    })).filter(item => item["Fecha"]);
+                }
+
+                procesarDashboard();
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        function formatearFecha(valorFecha) {
+            if (!isNaN(valorFecha)) {
+                const fecha = new Date((valorFecha - 25569) * 86400 * 1000);
+                return fecha.toISOString().split('T')[0];
+            }
+            return valorFecha.toString().split(' ')[0];
+        }
+
+        function procesarDashboard() {
+            const valMes = selectMes.value;
+            const valInicio = fechaInicio.value;
+            const valFin = fechaFin.value;
+
+            let totalContrato = 0;
+            let totalDepositar = 0;
+            let totalReasignaciones = 0;
+            let acumuladoProyectas = 0;
+            
+            // Estructura para agrupar {monto, folios} por asesor
+            let avanceAsesores = {}; 
+
+            document.getElementById('tablaVentasBody').innerHTML = '';
+            ['D', 'C', 'B', 'A', 'PISO'].forEach(c => document.getElementById(`cuadrante-${c}`).innerHTML = '');
+
+            datosVentas.forEach(fila => {
+                const fCierre = fila["Fecha del cierre"];
+                if (!fCierre) return;
+                
+                if (valMes !== "TODOS" && fCierre.split('-')[1] !== valMes) return;
+                if (valInicio && fCierre < valInicio) return;
+                if (valFin && fCierre > valFin) return;
+
+                totalContrato += fila["MONTO DE CONTRATO"];
+                totalDepositar += fila["MONTO A DEPOSITAR"];
+                
+                const esReasignacion = fila["¿FUE REASIGNACION?"] === "SI" || fila["¿FUE REASIGNACION?"] === "SÍ";
+                if (esReasignacion) totalReasignaciones++;
+
+                const nombre = fila["NOMBRE DEL ASESOR"];
+                if (!avanceAsesores[nombre]) {
+                    avanceAsesores[nombre] = { monto: 0, casos: 0 };
+                }
+                avanceAsesores[nombre].monto += fila["MONTO DE CONTRATO"];
+                avanceAsesores[nombre].casos += 1; // Cada registro con folio suma un caso
+
+                // Render de la tabla
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-blue-50/40 border-b border-gray-100";
+                tr.innerHTML = `
+                    <td class="p-4 text-gray-600 font-medium">${fCierre}</td>
+                    <td class="p-4 font-mono font-bold text-gray-900">${fila["FOLIO ANFEXI"]}</td>
+                    <td class="p-4 font-semibold text-gray-800">${nombre}</td>
+                    <td class="p-4 font-semibold text-gray-900">$${fila["MONTO DE CONTRATO"].toLocaleString('es-MX')}</td>
+                    <td class="p-4 font-semibold text-emerald-600">$${fila["MONTO A DEPOSITAR"].toLocaleString('es-MX')}</td>
+                    <td class="p-4 text-gray-600">${fila["MUNICIPIO"]}</td>
+                    <td class="p-4"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${esReasignacion ? 'bg-orange-50 text-orange-700' : 'bg-blue-50 text-blue-700'}">${esReasignacion ? 'Reasignado' : 'Directo'}</span></td>
+                `;
+                document.getElementById('tablaVentasBody').appendChild(tr);
+            });
+
+            // DISTRIBUCIÓN POR NUEVO ESQUEMA DE RENOVACIÓN
+            Object.keys(avanceAsesores).forEach(asesor => {
+                const datos = avanceAsesores[asesor];
+                let cuadrante = 'PISO';
+
+                // Lógica de asignación por los pisos de la imagen
+                if (datos.monto >= 950000) cuadrante = 'D';
+                else if (datos.monto >= 820000) cuadrante = 'C';
+                else if (datos.monto >= 680000) cuadrante = 'B';
+                else if (datos.monto >= 550000) cuadrante = 'A';
+
+                // Si no tiene los 8 casos, no puede cobrar el bono de ese cuadrante (opcional: dejarlo en piso o marcarlo visualmente)
+                const cumpleCasos = datos.casos >= 8;
+                const badgeColor = cumpleCasos ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800';
+
+                const divAsesor = document.createElement('div');
+                divAsesor.className = "p-2 bg-gray-50 border border-gray-100 rounded-lg flex flex-col gap-1 mt-1.5 shadow-sm";
+                divAsesor.innerHTML = `
+                    <div class="flex justify-between font-semibold text-gray-800 tracking-tight">
+                        <span class="truncate w-2/3">${asesor.split(' ')[0]}</span>
+                        <span class="text-blue-700 font-bold">$${(datos.monto/1000).toFixed(0)}k</span>
+                    </div>
+                    <div class="flex justify-between items-center text-3xs mt-0.5">
+                        <span class="text-gray-400 uppercase font-medium">Casos:</span>
+                        <span class="px-1.5 py-0.5 rounded font-bold ${badgeColor}">${datos.casos}/8</span>
+                    </div>
+                `;
+                document.getElementById(`cuadrante-${cuadrante}`).appendChild(divAsesor);
+            });
+
+            // Sumar Proyectas
+            datosProyectas.forEach(p => {
+                if (valMes !== "TODOS" && p.Fecha.split('-')[1] !== valMes) return;
+                if (valInicio && p.Fecha < valInicio) return;
+                if (valFin && p.Fecha > valFin) return;
+                acumuladoProyectas += p.Cantidad;
+            });
+
+            // Renderizado de totales finales
+            document.getElementById('txtTotalContrato').innerText = `$${totalContrato.toLocaleString('es-MX')}`;
+            document.getElementById('txtTotalDepositar').innerText = `$${totalDepositar.toLocaleString('es-MX')}`;
+            document.getElementById('txtReasignaciones').innerText = totalReasignaciones;
+            document.getElementById('txtTotalProyectas').innerText = acumuladoProyectas;
+
+            // Progreso Gerencia
+            document.getElementById('txtActualGerencia').innerText = `$${totalContrato.toLocaleString('es-MX')}`;
+            const pct = Math.min(Math.round((totalContrato / META_GERENCIA) * 100), 100);
+            document.getElementById('barraGerencia').style.width = `${pct}%`;
+            document.getElementById('txtPorcentajeGerencia').innerText = `${pct}% del objetivo`;
+        }
+
+        selectMes.addEventListener('change', () => { document.getElementById('fechaInicio').value = ''; document.getElementById('fechaFin').value = ''; procesarDashboard(); });
+        document.getElementById('fechaInicio').addEventListener('change', () => { selectMes.value = "TODOS"; procesarDashboard(); });
+        document.getElementById('fechaFin').addEventListener('change', () => { selectMes.value = "TODOS"; procesarDashboard(); });
+
+        window.addEventListener('DOMContentLoaded', cargarDatosDesdeExcel);
+    </script>
+</body>
+</html>
