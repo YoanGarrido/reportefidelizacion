@@ -134,7 +134,8 @@
         </section>
     </div>
 
-    <script>
+   <script>
+        // Enlace oficial ya estructurado para descarga directa
         const URL_DE_TU_EXCEL_ONLINE = "https://profuturocloud-my.sharepoint.com/:x:/g/personal/yoan_garrido_profuturo_com_mx/IQDJyvJWt7dmSKv9DCzdu4e5ARmxK5Fv0KQp27Iv23aVHds?download=1";
 
         let datosVentas = [];
@@ -149,9 +150,47 @@
             return coincidencia ? coincidencia[0] : texto.toString().trim();
         }
 
+        // Convierte de formato AAAA-MM-DD o DD/MM/AAAA a un objeto Date real para comparar sin fallas
+        function crearObjetoFecha(stringFecha) {
+            if (!stringFecha) return null;
+            let partes = stringFecha.toString().split(/[-/]/);
+            if (partes.length < 3) return null;
+            
+            // Si empieza con año (AAAA-MM-DD)
+            if (partes[0].length === 4) {
+                return new Date(partes[0], partes[1] - 1, partes[2]);
+            }
+            // Si empieza con día/mes (DD/MM/AAAA)
+            return new Date(partes[2], partes[1] - 1, partes[0]);
+        }
+
+        function formatearFechaAString(valorFecha) {
+            if (!valorFecha) return "";
+            // Si viene el número serial de Excel (ej: 46200)
+            if (!isNaN(valorFecha) && Number(valorFecha) > 40000) {
+                const fecha = new Date((valorFecha - 25569) * 86400 * 1000);
+                return fecha.toISOString().split('T')[0];
+            }
+            
+            // Si viene como texto normal, asegurar formato estándar AAAA-MM-DD
+            let d = crearObjetoFecha(valorFecha);
+            if (!d || isNaN(d.getTime())) return valorFecha.toString().trim();
+            
+            let mes = '' + (d.getMonth() + 1);
+            let dia = '' + d.getDate();
+            let anio = d.getFullYear();
+
+            if (mes.length < 2) mes = '0' + mes;
+            if (dia.length < 2) dia = '0' + dia;
+
+            return [anio, mes, dia].join('-');
+        }
+
         async function cargarDatosDesdeExcel() {
             try {
                 const respuesta = await fetch(URL_DE_TU_EXCEL_ONLINE);
+                if (!respuesta.ok) throw new Error("No se pudo conectar al Excel Online.");
+                
                 const arrayBuffer = await respuesta.arrayBuffer();
                 const libro = XLSX.read(new Uint8Array(arrayBuffer), { type: 'array' });
                 
@@ -174,7 +213,7 @@
                         const nombreLimpio = catalogoAsesores[numEmp] || rawAsesor;
 
                         return {
-                            "Fecha del cierre": fila["Fecha del cierre"] ? formatearFecha(fila["Fecha del cierre"]) : "",
+                            "Fecha del cierre": fila["Fecha del cierre"] ? formatearFechaAString(fila["Fecha del cierre"]) : "",
                             "FOLIO ANFEXI": fila["FOLIO ANFEXI"]?.toString().trim(),
                             "NOMBRE DEL ASESOR": nombreLimpio,
                             "MONTO DE CONTRATO": Number(fila["MONTO DE CONTRATO"]) || 0,
@@ -189,7 +228,7 @@
                 const hojaProyectas = libro.Sheets['BD_Proyectas'];
                 if (hojaProyectas) {
                     datosProyectas = XLSX.utils.sheet_to_json(hojaProyectas).map(fila => ({
-                        "Fecha": fila["Fecha"] ? formatearFecha(fila["Fecha"]) : "",
+                        "Fecha": fila["Fecha"] ? formatearFechaAString(fila["Fecha"]) : "",
                         "Empleado": extraerNumeroEmpleado(fila["NÚMERO DE EMPLEADO"]),
                         "Cantidad": Number(fila["Cantidad"]) || 0
                     })).filter(item => item["Fecha"]);
@@ -197,38 +236,36 @@
 
                 procesarDashboard();
             } catch (error) {
-                console.error(error);
+                console.error("Error cargando el Excel institucional:", error);
+                document.getElementById('tablaVentasBody').innerHTML = `
+                    <tr>
+                        <td colspan="7" class="p-8 text-center text-sm font-semibold text-red-500 bg-red-50">
+                            ⚠️ Bloqueo de Red Corporativa (CORS): Si ves este mensaje en Vercel, el Firewall de la empresa impide la lectura externa directa. Descarga el archivo, nómbralo 'ventas.xlsx' en tu proyecto y usa ese origen, o sincronízalo a Google Sheets vía Power Automate.
+                        </td>
+                    </tr>`;
             }
-        }
-
-        function formatearFecha(valorFecha) {
-            if (!isNaN(valorFecha)) {
-                const fecha = new Date((valorFecha - 25569) * 86400 * 1000);
-                return fecha.toISOString().split('T')[0];
-            }
-            return valorFecha.toString().split(' ')[0];
         }
 
         function procesarDashboard() {
-            const valMes = selectMes.value;
-            const valInicio = fechaInicio.value;
-            const valFin = fechaFin.value;
+            const valMes = document.getElementById('selectMes').value;
+            const valInicio = document.getElementById('fechaInicio').value; // Formato AAAA-MM-DD nativo
+            const valFin = document.getElementById('fechaFin').value;
 
             let totalContrato = 0;
             let totalDepositar = 0;
             let totalReasignaciones = 0;
             let acumuladoProyectas = 0;
             
-            // Estructura para agrupar {monto, folios} por asesor
             let avanceAsesores = {}; 
 
             document.getElementById('tablaVentasBody').innerHTML = '';
             ['D', 'C', 'B', 'A', 'PISO'].forEach(c => document.getElementById(`cuadrante-${c}`).innerHTML = '');
 
             datosVentas.forEach(fila => {
-                const fCierre = fila["Fecha del cierre"];
+                const fCierre = fila["Fecha del cierre"]; // Ya estandarizado a AAAA-MM-DD
                 if (!fCierre) return;
                 
+                // Filtros lógicos rigurosos
                 if (valMes !== "TODOS" && fCierre.split('-')[1] !== valMes) return;
                 if (valInicio && fCierre < valInicio) return;
                 if (valFin && fCierre > valFin) return;
@@ -244,9 +281,9 @@
                     avanceAsesores[nombre] = { monto: 0, casos: 0 };
                 }
                 avanceAsesores[nombre].monto += fila["MONTO DE CONTRATO"];
-                avanceAsesores[nombre].casos += 1; // Cada registro con folio suma un caso
+                avanceAsesores[nombre].casos += 1;
 
-                // Render de la tabla
+                // Render en la tabla
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-blue-50/40 border-b border-gray-100";
                 tr.innerHTML = `
@@ -261,18 +298,16 @@
                 document.getElementById('tablaVentasBody').appendChild(tr);
             });
 
-            // DISTRIBUCIÓN POR NUEVO ESQUEMA DE RENOVACIÓN
+            // DISTRIBUCIÓN CUADRANTES
             Object.keys(avanceAsesores).forEach(asesor => {
                 const datos = avanceAsesores[asesor];
                 let cuadrante = 'PISO';
 
-                // Lógica de asignación por los pisos de la imagen
                 if (datos.monto >= 950000) cuadrante = 'D';
                 else if (datos.monto >= 820000) cuadrante = 'C';
                 else if (datos.monto >= 680000) cuadrante = 'B';
                 else if (datos.monto >= 550000) cuadrante = 'A';
 
-                // Si no tiene los 8 casos, no puede cobrar el bono de ese cuadrante (opcional: dejarlo en piso o marcarlo visualmente)
                 const cumpleCasos = datos.casos >= 8;
                 const badgeColor = cumpleCasos ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800';
 
@@ -299,22 +334,32 @@
                 acumuladoProyectas += p.Cantidad;
             });
 
-            // Renderizado de totales finales
+            // Renderizar Totales
             document.getElementById('txtTotalContrato').innerText = `$${totalContrato.toLocaleString('es-MX')}`;
             document.getElementById('txtTotalDepositar').innerText = `$${totalDepositar.toLocaleString('es-MX')}`;
             document.getElementById('txtReasignaciones').innerText = totalReasignaciones;
             document.getElementById('txtTotalProyectas').innerText = acumuladoProyectas;
 
-            // Progreso Gerencia
+            // Barra Gerencial
             document.getElementById('txtActualGerencia').innerText = `$${totalContrato.toLocaleString('es-MX')}`;
             const pct = Math.min(Math.round((totalContrato / META_GERENCIA) * 100), 100);
             document.getElementById('barraGerencia').style.width = `${pct}%`;
             document.getElementById('txtPorcentajeGerencia').innerText = `${pct}% del objetivo`;
         }
 
-        selectMes.addEventListener('change', () => { document.getElementById('fechaInicio').value = ''; document.getElementById('fechaFin').value = ''; procesarDashboard(); });
-        document.getElementById('fechaInicio').addEventListener('change', () => { selectMes.value = "TODOS"; procesarDashboard(); });
-        document.getElementById('fechaFin').addEventListener('change', () => { selectMes.value = "TODOS"; procesarDashboard(); });
+        document.getElementById('selectMes').addEventListener('change', () => { 
+            document.getElementById('fechaInicio').value = ''; 
+            document.getElementById('fechaFin').value = ''; 
+            procesarDashboard(); 
+        });
+        document.getElementById('fechaInicio').addEventListener('change', () => { 
+            document.getElementById('selectMes').value = "TODOS"; 
+            procesarDashboard(); 
+        });
+        document.getElementById('fechaFin').addEventListener('change', () => { 
+            document.getElementById('selectMes').value = "TODOS"; 
+            procesarDashboard(); 
+        });
 
         window.addEventListener('DOMContentLoaded', cargarDatosDesdeExcel);
     </script>
